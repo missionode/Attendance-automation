@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - AttendEase</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <a href="index.html" class="logo">AttendEase</a>
+                <nav>
+                    <ul class="nav">
+                        <li><a href="index.html">Home</a></li>
+                        <li><a href="setup.html">Setup</a></li>
+                        <li><a href="register.html">Register</a></li>
+                        <li><a href="admin.html">Admin</a></li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="container">
+            <h1>Admin Dashboard</h1>
+            <p class="text-secondary mb-4">Manage users, monitor attendance, and generate reports</p>
+
+            <!-- Statistics -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value" id="total-users">0</div>
+                    <div class="stat-label">Total Users</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="active-users">0</div>
+                    <div class="stat-label">Active Users</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="today-full">0</div>
+                    <div class="stat-label">Full Attendance Today</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="today-partial">0</div>
+                    <div class="stat-label">Partial Attendance Today</div>
+                </div>
+            </div>
+
+            <!-- Tabs -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="tab-users">Users</button>
+                        <button class="btn btn-outline" id="tab-attendance">Attendance</button>
+                        <button class="btn btn-outline" id="tab-reports">Reports</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Users Tab -->
+                    <div id="users-tab" class="tab-content">
+                        <div class="mb-3" style="display: flex; justify-content: space-between; align-items: center;">
+                            <h3>Registered Users</h3>
+                            <button id="refresh-users-btn" class="btn btn-primary">Refresh</button>
+                        </div>
+
+                        <div class="table-container">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Employee ID</th>
+                                        <th>Name</th>
+                                        <th>Email</th>
+                                        <th>Registered</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="users-tbody">
+                                    <tr>
+                                        <td colspan="6" class="text-center text-secondary">Loading...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Attendance Tab -->
+                    <div id="attendance-tab" class="tab-content" style="display: none;">
+                        <div class="mb-3" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                            <h3>Attendance Records</h3>
+                            <div style="display: flex; gap: 1rem; align-items: center;">
+                                <select id="filter-status" class="form-control" style="width: auto;">
+                                    <option value="">All Status</option>
+                                    <option value="full">Full</option>
+                                    <option value="partial">Partial</option>
+                                    <option value="none">None</option>
+                                </select>
+                                <button id="refresh-attendance-btn" class="btn btn-primary">Refresh</button>
+                            </div>
+                        </div>
+
+                        <div class="table-container">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Employee ID</th>
+                                        <th>Name</th>
+                                        <th>Status</th>
+                                        <th>Partial At</th>
+                                        <th>Full At</th>
+                                        <th>Verification Score</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="attendance-tbody">
+                                    <tr>
+                                        <td colspan="7" class="text-center text-secondary">Loading...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Reports Tab -->
+                    <div id="reports-tab" class="tab-content" style="display: none;">
+                        <h3>Export Reports</h3>
+
+                        <div class="grid grid-2 mt-3">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h4 class="card-title">Date Range</h4>
+                                </div>
+                                <div class="card-body">
+                                    <div class="form-group">
+                                        <label class="form-label">Start Date</label>
+                                        <input type="date" id="export-start-date" class="form-control">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">End Date</label>
+                                        <input type="date" id="export-end-date" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card">
+                                <div class="card-header">
+                                    <h4 class="card-title">Export Options</h4>
+                                </div>
+                                <div class="card-body">
+                                    <div class="form-group">
+                                        <label class="form-label">Format</label>
+                                        <select id="export-format" class="form-control">
+                                            <option value="csv">CSV</option>
+                                            <option value="json">JSON</option>
+                                        </select>
+                                    </div>
+                                    <div class="btn-group mt-3">
+                                        <button id="export-all-btn" class="btn btn-primary">Export All Attendance</button>
+                                        <button id="export-range-btn" class="btn btn-success">Export Date Range</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card mt-4">
+                            <div class="card-header">
+                                <h4 class="card-title">Overall Statistics</h4>
+                            </div>
+                            <div class="card-body">
+                                <div id="overall-stats">
+                                    <p class="text-secondary">Loading statistics...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/db.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/attendance.js"></script>
+    <script>
+        // Tab switching
+        const tabs = {
+            'tab-users': 'users-tab',
+            'tab-attendance': 'attendance-tab',
+            'tab-reports': 'reports-tab'
+        };
+
+        Object.keys(tabs).forEach(tabBtnId => {
+            document.getElementById(tabBtnId).addEventListener('click', () => {
+                // Hide all tabs
+                Object.values(tabs).forEach(tabId => {
+                    document.getElementById(tabId).style.display = 'none';
+                });
+
+                // Remove active from all buttons
+                Object.keys(tabs).forEach(btnId => {
+                    const btn = document.getElementById(btnId);
+                    btn.classList.remove('btn-primary');
+                    btn.classList.add('btn-outline');
+                });
+
+                // Show selected tab
+                document.getElementById(tabs[tabBtnId]).style.display = 'block';
+
+                // Activate button
+                const activeBtn = document.getElementById(tabBtnId);
+                activeBtn.classList.remove('btn-outline');
+                activeBtn.classList.add('btn-primary');
+            });
+        });
+
+        // Load statistics
+        async function loadStatistics() {
+            try {
+                const users = await db.getAllUsers();
+                const activeUsers = users.filter(u => u.isActive);
+                const stats = await attendanceManager.getTodayStatistics();
+
+                document.getElementById('total-users').textContent = users.length;
+                document.getElementById('active-users').textContent = activeUsers.length;
+                document.getElementById('today-full').textContent = stats.full;
+                document.getElementById('today-partial').textContent = stats.partial;
+            } catch (error) {
+                console.error('Failed to load statistics:', error);
+            }
+        }
+
+        // Load users
+        async function loadUsers() {
+            try {
+                const users = await db.getAllUsers();
+
+                const tbody = document.getElementById('users-tbody');
+
+                if (users.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-secondary">No users registered</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = users.map(user => `
+                    <tr>
+                        <td>${user.employeeId}</td>
+                        <td>${user.name}</td>
+                        <td>${user.email}</td>
+                        <td>${formatDate(user.registeredAt)}</td>
+                        <td>
+                            <span class="status-indicator">
+                                <span class="status-dot ${user.isActive ? 'active' : 'inactive'}"></span>
+                                <span>${user.isActive ? 'Active' : 'Inactive'}</span>
+                            </span>
+                        </td>
+                        <td>
+                            <button class="btn btn-${user.isActive ? 'danger' : 'success'}"
+                                    style="padding: 0.5rem 1rem;"
+                                    onclick="toggleUserStatus('${user.id}', ${!user.isActive})">
+                                ${user.isActive ? 'Deactivate' : 'Activate'}
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Failed to load users:', error);
+            }
+        }
+
+        // Toggle user status
+        window.toggleUserStatus = async function(userId, newStatus) {
+            try {
+                await db.updateUser(userId, { isActive: newStatus });
+                showNotification(`User ${newStatus ? 'activated' : 'deactivated'}`, 'success');
+                await loadUsers();
+                await loadStatistics();
+            } catch (error) {
+                console.error('Failed to update user:', error);
+                showNotification('Failed to update user status', 'error');
+            }
+        };
+
+        // Load attendance
+        async function loadAttendance() {
+            try {
+                const allAttendance = await db.getAllAttendance();
+                const users = await db.getAllUsers();
+
+                const userMap = {};
+                users.forEach(u => userMap[u.id] = u);
+
+                // Filter by status
+                const filterStatus = document.getElementById('filter-status').value;
+                let filteredAttendance = allAttendance;
+
+                if (filterStatus) {
+                    filteredAttendance = allAttendance.filter(a => a.status === filterStatus);
+                }
+
+                // Sort by date descending
+                filteredAttendance.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+                const tbody = document.getElementById('attendance-tbody');
+
+                if (filteredAttendance.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-secondary">No attendance records found</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = filteredAttendance.map(record => {
+                    const user = userMap[record.userId];
+
+                    let statusBadge = '';
+                    if (record.status === 'full') {
+                        statusBadge = '<span class="badge badge-success">Full</span>';
+                    } else if (record.status === 'partial') {
+                        statusBadge = '<span class="badge badge-warning">Partial</span>';
+                    } else {
+                        statusBadge = '<span class="badge badge-danger">None</span>';
+                    }
+
+                    return `
+                        <tr>
+                            <td>${formatDate(record.date)}</td>
+                            <td>${user ? user.employeeId : 'N/A'}</td>
+                            <td>${user ? user.name : 'N/A'}</td>
+                            <td>${statusBadge}</td>
+                            <td>${record.partialMarkedAt ? formatTime(record.partialMarkedAt) : '-'}</td>
+                            <td>${record.fullMarkedAt ? formatTime(record.fullMarkedAt) : '-'}</td>
+                            <td>${record.faceVerificationScore ? (record.faceVerificationScore * 100).toFixed(1) + '%' : '-'}</td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (error) {
+                console.error('Failed to load attendance:', error);
+            }
+        }
+
+        // Load overall statistics
+        async function loadOverallStats() {
+            try {
+                const stats = await attendanceManager.getStatistics();
+
+                document.getElementById('overall-stats').innerHTML = `
+                    <div class="grid grid-2">
+                        <div>
+                            <p><strong>Total Records:</strong> ${stats.total}</p>
+                            <p><strong>Full Attendance:</strong> ${stats.full} (${stats.fullPercentage}%)</p>
+                            <p><strong>Partial Attendance:</strong> ${stats.partial} (${stats.partialPercentage}%)</p>
+                        </div>
+                        <div>
+                            <p><strong>No Attendance:</strong> ${stats.none}</p>
+                            <p class="mt-2 text-secondary">Statistics based on all attendance records in the system</p>
+                        </div>
+                    </div>
+                `;
+            } catch (error) {
+                console.error('Failed to load overall stats:', error);
+            }
+        }
+
+        // Export all attendance
+        document.getElementById('export-all-btn').addEventListener('click', async () => {
+            const format = document.getElementById('export-format').value;
+
+            try {
+                await attendanceManager.exportAttendance(format);
+            } catch (error) {
+                console.error('Failed to export:', error);
+                showNotification('Failed to export attendance', 'error');
+            }
+        });
+
+        // Export date range
+        document.getElementById('export-range-btn').addEventListener('click', async () => {
+            const format = document.getElementById('export-format').value;
+            const startDate = document.getElementById('export-start-date').value;
+            const endDate = document.getElementById('export-end-date').value;
+
+            if (!startDate || !endDate) {
+                showNotification('Please select start and end dates', 'error');
+                return;
+            }
+
+            try {
+                await attendanceManager.exportAttendance(format, startDate, endDate);
+            } catch (error) {
+                console.error('Failed to export:', error);
+                showNotification('Failed to export attendance', 'error');
+            }
+        });
+
+        // Refresh buttons
+        document.getElementById('refresh-users-btn').addEventListener('click', async () => {
+            await loadUsers();
+            await loadStatistics();
+            showNotification('Users refreshed', 'success');
+        });
+
+        document.getElementById('refresh-attendance-btn').addEventListener('click', async () => {
+            await loadAttendance();
+            showNotification('Attendance refreshed', 'success');
+        });
+
+        // Filter status change
+        document.getElementById('filter-status').addEventListener('change', loadAttendance);
+
+        // Set default dates for export
+        const today = new Date();
+        const lastMonth = new Date();
+        lastMonth.setMonth(lastMonth.getMonth() - 1);
+
+        document.getElementById('export-start-date').value = lastMonth.toISOString().split('T')[0];
+        document.getElementById('export-end-date').value = today.toISOString().split('T')[0];
+
+        // Initialize
+        window.addEventListener('DOMContentLoaded', async () => {
+            await loadStatistics();
+            await loadUsers();
+            await loadAttendance();
+            await loadOverallStats();
+
+            // Auto-refresh every 60 seconds
+            setInterval(async () => {
+                await loadStatistics();
+                const activeTab = document.querySelector('.tab-content[style="display: block;"]');
+                if (activeTab && activeTab.id === 'attendance-tab') {
+                    await loadAttendance();
+                }
+            }, 60000);
+        });
+    </script>
+</body>
+</html>

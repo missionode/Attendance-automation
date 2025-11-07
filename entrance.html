@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Entrance Face Verification - AttendEase</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <a href="index.html" class="logo">AttendEase</a>
+                <nav>
+                    <ul class="nav">
+                        <li><a href="index.html">Home</a></li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="container">
+            <h1 class="text-center">Entrance Face Verification</h1>
+            <p class="text-center text-secondary mb-4">Please look at the camera to verify your identity and mark full attendance</p>
+
+            <div class="card">
+                <div class="card-body">
+                    <div class="video-container" style="max-width: 800px;">
+                        <video id="video" class="video-element" autoplay playsinline></video>
+                        <canvas id="canvas" class="video-canvas"></canvas>
+                        <div id="verification-overlay" class="video-overlay" style="display: none;">
+                            <h3 id="verification-status">Scanning...</h3>
+                            <p id="verification-details"></p>
+                        </div>
+                    </div>
+
+                    <div class="btn-group mt-3 text-center">
+                        <button id="start-verification-btn" class="btn btn-success btn-block">Start Verification</button>
+                        <button id="stop-verification-btn" class="btn btn-danger btn-block" disabled>Stop Camera</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-2 mt-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">Door Status</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="door-lock">
+                            <div id="door-icon" class="door-icon door-locked">🔒</div>
+                            <h3 id="door-status">Door Locked</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">Verification Log</h3>
+                    </div>
+                    <div class="card-body">
+                        <div id="verification-log" style="max-height: 200px; overflow-y: auto; font-size: 0.875rem;">
+                            <p class="text-secondary">Waiting for verification...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h3 class="card-title">Today's Verified Users</h3>
+                </div>
+                <div class="card-body">
+                    <div id="verified-users">
+                        <p class="text-secondary">No users verified yet</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h3 class="card-title">Instructions</h3>
+                </div>
+                <div class="card-body">
+                    <ol>
+                        <li>Click "Start Verification" to activate the entrance camera</li>
+                        <li>Position your face clearly within the camera frame</li>
+                        <li>The system will automatically detect and verify your identity</li>
+                        <li>Upon successful verification, the door will unlock and full attendance will be marked</li>
+                        <li>If verification fails, please try again or contact an administrator</li>
+                    </ol>
+                    <p class="mt-3"><strong>Note:</strong> You must have partial attendance marked (by entering the boundary) before full attendance can be marked.</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <script src="js/db.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/faceRecognition.js"></script>
+    <script src="js/attendance.js"></script>
+    <script>
+        let isVerifying = false;
+        let verificationLog = [];
+
+        // Add to log
+        function addToLog(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            verificationLog.unshift({ timestamp, message, type });
+
+            // Keep only last 10 entries
+            if (verificationLog.length > 10) {
+                verificationLog = verificationLog.slice(0, 10);
+            }
+
+            updateLogDisplay();
+        }
+
+        // Update log display
+        function updateLogDisplay() {
+            const logEl = document.getElementById('verification-log');
+
+            if (verificationLog.length === 0) {
+                logEl.innerHTML = '<p class="text-secondary">Waiting for verification...</p>';
+                return;
+            }
+
+            logEl.innerHTML = verificationLog.map(entry => {
+                let color = 'var(--text-secondary)';
+                if (entry.type === 'success') color = 'var(--secondary-color)';
+                if (entry.type === 'error') color = 'var(--danger-color)';
+                if (entry.type === 'warning') color = 'var(--warning-color)';
+
+                return `<p style="color: ${color}; margin-bottom: 0.5rem;">[${entry.timestamp}] ${entry.message}</p>`;
+            }).join('');
+        }
+
+        // Unlock door animation
+        function unlockDoor(userName) {
+            const doorIcon = document.getElementById('door-icon');
+            const doorStatus = document.getElementById('door-status');
+
+            doorIcon.classList.remove('door-locked');
+            doorIcon.classList.add('door-unlocked');
+            doorIcon.textContent = '🔓';
+
+            doorStatus.textContent = 'Door Unlocked';
+            doorStatus.style.color = 'var(--secondary-color)';
+
+            showNotification(`Welcome ${userName}! Door unlocked.`, 'success');
+
+            // Lock door again after 5 seconds
+            setTimeout(() => {
+                doorIcon.classList.remove('door-unlocked');
+                doorIcon.classList.add('door-locked');
+                doorIcon.textContent = '🔒';
+
+                doorStatus.textContent = 'Door Locked';
+                doorStatus.style.color = 'var(--danger-color)';
+            }, 5000);
+        }
+
+        // Start verification
+        document.getElementById('start-verification-btn').addEventListener('click', async () => {
+            try {
+                showLoading('Loading face recognition models...');
+                await faceRecognition.loadModels();
+                hideLoading();
+
+                showLoading('Starting camera...');
+                await faceRecognition.startVideo('video');
+                hideLoading();
+
+                faceRecognition.setupCanvas('canvas');
+
+                document.getElementById('start-verification-btn').disabled = true;
+                document.getElementById('stop-verification-btn').disabled = false;
+                document.getElementById('verification-overlay').style.display = 'block';
+
+                isVerifying = true;
+
+                addToLog('Camera started, scanning for faces...', 'info');
+                showNotification('Face verification started', 'success');
+
+                // Start continuous verification
+                startContinuousVerification();
+            } catch (error) {
+                hideLoading();
+                console.error('Failed to start verification:', error);
+                showNotification('Failed to start camera: ' + error.message, 'error');
+                addToLog('Failed to start camera: ' + error.message, 'error');
+            }
+        });
+
+        // Stop verification
+        document.getElementById('stop-verification-btn').addEventListener('click', () => {
+            isVerifying = false;
+            faceRecognition.cleanup();
+
+            document.getElementById('start-verification-btn').disabled = false;
+            document.getElementById('stop-verification-btn').disabled = true;
+            document.getElementById('verification-overlay').style.display = 'none';
+
+            addToLog('Camera stopped', 'info');
+            showNotification('Verification stopped', 'info');
+        });
+
+        // Continuous verification loop
+        async function startContinuousVerification() {
+            if (!isVerifying) return;
+
+            try {
+                const result = await faceRecognition.matchAgainstUsers();
+
+                const statusEl = document.getElementById('verification-status');
+                const detailsEl = document.getElementById('verification-details');
+
+                if (result.matched) {
+                    statusEl.textContent = `Verified: ${result.user.name}`;
+                    statusEl.style.color = 'var(--secondary-color)';
+                    detailsEl.textContent = `Confidence: ${(result.confidence * 100).toFixed(1)}%`;
+
+                    addToLog(`Face matched: ${result.user.name} (${(result.confidence * 100).toFixed(1)}%)`, 'success');
+
+                    // Mark full attendance
+                    await markFullAttendance(result.user, result.confidence);
+                } else {
+                    statusEl.textContent = 'Scanning...';
+                    statusEl.style.color = 'white';
+                    detailsEl.textContent = 'Please position your face clearly';
+                }
+            } catch (error) {
+                console.error('Verification error:', error);
+            }
+
+            // Continue loop
+            if (isVerifying) {
+                setTimeout(startContinuousVerification, 1000);
+            }
+        }
+
+        // Mark full attendance
+        async function markFullAttendance(user, confidence) {
+            try {
+                // Check if already marked today
+                const status = await attendanceManager.getUserTodayStatus(user.id);
+
+                if (status.status === 'full') {
+                    addToLog(`${user.name} already has full attendance today`, 'warning');
+                    showNotification('Full attendance already marked today', 'info');
+                    unlockDoor(user.name);
+                    return;
+                }
+
+                if (status.status === 'none') {
+                    addToLog(`${user.name} needs to enter boundary first`, 'error');
+                    showNotification('Please enter the premises boundary first', 'error');
+                    return;
+                }
+
+                // Mark full attendance
+                const result = await attendanceManager.markFullAttendance(user.id, confidence);
+
+                if (result.success) {
+                    addToLog(`Full attendance marked for ${user.name}`, 'success');
+                    unlockDoor(user.name);
+                    await loadVerifiedUsers();
+                }
+            } catch (error) {
+                console.error('Failed to mark attendance:', error);
+                addToLog(`Failed to mark attendance: ${error.message}`, 'error');
+            }
+        }
+
+        // Load today's verified users
+        async function loadVerifiedUsers() {
+            try {
+                // Ensure database is initialized
+                if (!db.db) {
+                    await db.init();
+                }
+
+                const todayAttendance = await db.getTodayAttendance();
+                const fullAttendance = todayAttendance.filter(a => a.status === 'full');
+
+                if (fullAttendance.length === 0) {
+                    document.getElementById('verified-users').innerHTML = '<p class="text-secondary">No users verified yet</p>';
+                    return;
+                }
+
+                const users = await db.getAllUsers();
+                const userMap = {};
+                users.forEach(u => userMap[u.id] = u);
+
+                const html = fullAttendance.map(attendance => {
+                    const user = userMap[attendance.userId];
+                    if (!user) return '';
+
+                    return `
+                        <div class="user-card" style="margin-bottom: 0.5rem;">
+                            <div class="user-avatar">${user.name.charAt(0).toUpperCase()}</div>
+                            <div class="user-info">
+                                <div class="user-name">${user.name}</div>
+                                <div class="user-detail">${user.employeeId} • Verified at ${formatTime(attendance.fullMarkedAt)}</div>
+                            </div>
+                            <div class="badge badge-success">Verified</div>
+                        </div>
+                    `;
+                }).join('');
+
+                document.getElementById('verified-users').innerHTML = html;
+            } catch (error) {
+                console.error('Failed to load verified users:', error);
+            }
+        }
+
+        // Cleanup
+        window.addEventListener('beforeunload', () => {
+            if (isVerifying) {
+                faceRecognition.cleanup();
+            }
+        });
+
+        // Initialize
+        window.addEventListener('DOMContentLoaded', async () => {
+            await loadVerifiedUsers();
+
+            // Auto-refresh verified users every 30 seconds
+            setInterval(loadVerifiedUsers, 30000);
+        });
+    </script>
+</body>
+</html>

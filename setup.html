@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boundary Setup - AttendEase</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <a href="index.html" class="logo">AttendEase</a>
+                <nav>
+                    <ul class="nav">
+                        <li><a href="index.html">Home</a></li>
+                        <li><a href="setup.html">Setup</a></li>
+                        <li><a href="register.html">Register</a></li>
+                        <li><a href="admin.html">Admin</a></li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="container">
+            <h1>Boundary Setup</h1>
+            <p class="text-secondary mb-4">Define your organization's geographical boundaries for attendance tracking. The more points you add, the more accurate the geofencing will be.</p>
+
+            <div class="grid grid-2">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">Current Location</h3>
+                    </div>
+                    <div class="card-body">
+                        <div id="current-location-info">
+                            <p>Fetching current location...</p>
+                        </div>
+                        <button id="get-location-btn" class="btn btn-primary btn-block mt-3">
+                            Get Current Location
+                        </button>
+                        <button id="add-point-btn" class="btn btn-success btn-block mt-2" disabled>
+                            Add as Boundary Point
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">Boundary Points (<span id="points-count">0</span>)</h3>
+                    </div>
+                    <div class="card-body">
+                        <div id="points-list" style="max-height: 300px; overflow-y: auto;">
+                            <p class="text-secondary">No points added yet</p>
+                        </div>
+                        <button id="clear-points-btn" class="btn btn-danger btn-block mt-3" disabled>
+                            Clear All Points
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h3 class="card-title">Map Preview</h3>
+                </div>
+                <div class="card-body">
+                    <div id="map" class="map-container">
+                        <div class="map-canvas">
+                            <p>Click "Get Current Location" to start mapping</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h3 class="card-title">Save Boundary Configuration</h3>
+                </div>
+                <div class="card-body">
+                    <form id="boundary-form">
+                        <div class="form-group">
+                            <label for="boundary-name" class="form-label required">Boundary Name</label>
+                            <input type="text" id="boundary-name" class="form-control" placeholder="e.g., Office Main Building" required>
+                            <span class="error-message">Please enter a boundary name</span>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="boundary-radius" class="form-label required">Radius (meters)</label>
+                            <input type="number" id="boundary-radius" class="form-control" value="50" min="10" max="500" required>
+                            <span class="error-message">Radius must be between 10 and 500 meters</span>
+                            <small class="text-secondary">For single point boundaries, this radius will be used. For multiple points, this is used as tolerance.</small>
+                        </div>
+
+                        <div class="btn-group">
+                            <button type="submit" class="btn btn-primary" id="save-btn" disabled>Save Boundary</button>
+                            <button type="button" class="btn btn-outline" id="load-btn">Load Existing</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h3 class="card-title">Instructions</h3>
+                </div>
+                <div class="card-body">
+                    <ol>
+                        <li>Click "Get Current Location" to fetch your GPS coordinates</li>
+                        <li>Move to different corners/edges of your organization's boundary</li>
+                        <li>At each corner, click "Get Current Location" and then "Add as Boundary Point"</li>
+                        <li>Add at least 3 points to create a polygon boundary</li>
+                        <li>Give your boundary a name and set the radius</li>
+                        <li>Click "Save Boundary" to complete the setup</li>
+                    </ol>
+                    <p class="mt-3"><strong>Note:</strong> For best accuracy, add 4-8 boundary points around your perimeter.</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/db.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/geofence.js"></script>
+    <script>
+        let currentLocation = null;
+        let boundaryPoints = [];
+
+        // Get current location
+        document.getElementById('get-location-btn').addEventListener('click', async () => {
+            try {
+                showLoading('Getting your location...');
+                currentLocation = await getCurrentLocation();
+                hideLoading();
+
+                document.getElementById('current-location-info').innerHTML = `
+                    <p><strong>Latitude:</strong> ${currentLocation.lat.toFixed(6)}</p>
+                    <p><strong>Longitude:</strong> ${currentLocation.lng.toFixed(6)}</p>
+                    <p><strong>Accuracy:</strong> ±${currentLocation.accuracy.toFixed(0)} meters</p>
+                `;
+
+                document.getElementById('add-point-btn').disabled = false;
+                showNotification('Location acquired successfully', 'success');
+            } catch (error) {
+                hideLoading();
+                showNotification('Failed to get location: ' + error.message, 'error');
+            }
+        });
+
+        // Add boundary point
+        document.getElementById('add-point-btn').addEventListener('click', () => {
+            if (!currentLocation) {
+                showNotification('Please get current location first', 'error');
+                return;
+            }
+
+            boundaryPoints.push({
+                lat: currentLocation.lat,
+                lng: currentLocation.lng
+            });
+
+            updatePointsList();
+            updateMap();
+            showNotification(`Point ${boundaryPoints.length} added`, 'success');
+
+            if (boundaryPoints.length > 0) {
+                document.getElementById('save-btn').disabled = false;
+                document.getElementById('clear-points-btn').disabled = false;
+            }
+        });
+
+        // Update points list
+        function updatePointsList() {
+            const pointsCount = document.getElementById('points-count');
+            const pointsList = document.getElementById('points-list');
+
+            pointsCount.textContent = boundaryPoints.length;
+
+            if (boundaryPoints.length === 0) {
+                pointsList.innerHTML = '<p class="text-secondary">No points added yet</p>';
+                return;
+            }
+
+            pointsList.innerHTML = boundaryPoints.map((point, index) => `
+                <div class="user-card" style="margin-bottom: 0.5rem;">
+                    <div class="user-avatar" style="width: 40px; height: 40px; font-size: 1rem;">
+                        ${index + 1}
+                    </div>
+                    <div class="user-info">
+                        <div class="user-name">Point ${index + 1}</div>
+                        <div class="user-detail">Lat: ${point.lat.toFixed(6)}, Lng: ${point.lng.toFixed(6)}</div>
+                    </div>
+                    <button class="btn btn-danger" onclick="removePoint(${index})" style="padding: 0.5rem 1rem;">Remove</button>
+                </div>
+            `).join('');
+        }
+
+        // Remove point
+        window.removePoint = function(index) {
+            boundaryPoints.splice(index, 1);
+            updatePointsList();
+            updateMap();
+            showNotification('Point removed', 'info');
+
+            if (boundaryPoints.length === 0) {
+                document.getElementById('save-btn').disabled = true;
+                document.getElementById('clear-points-btn').disabled = true;
+            }
+        };
+
+        // Clear all points
+        document.getElementById('clear-points-btn').addEventListener('click', () => {
+            if (confirm('Are you sure you want to clear all points?')) {
+                boundaryPoints = [];
+                updatePointsList();
+                updateMap();
+                document.getElementById('save-btn').disabled = true;
+                document.getElementById('clear-points-btn').disabled = true;
+                showNotification('All points cleared', 'info');
+            }
+        });
+
+        // Update map preview
+        function updateMap() {
+            const mapCanvas = document.querySelector('.map-canvas');
+
+            if (boundaryPoints.length === 0) {
+                mapCanvas.innerHTML = '<p>No boundary points added yet</p>';
+                return;
+            }
+
+            const avgLat = boundaryPoints.reduce((sum, p) => sum + p.lat, 0) / boundaryPoints.length;
+            const avgLng = boundaryPoints.reduce((sum, p) => sum + p.lng, 0) / boundaryPoints.length;
+
+            mapCanvas.innerHTML = `
+                <div style="text-align: center;">
+                    <h4>Boundary Center</h4>
+                    <p>Lat: ${avgLat.toFixed(6)}</p>
+                    <p>Lng: ${avgLng.toFixed(6)}</p>
+                    <p>${boundaryPoints.length} Points Defined</p>
+                </div>
+            `;
+        }
+
+        // Save boundary
+        document.getElementById('boundary-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const name = document.getElementById('boundary-name').value.trim();
+            const radius = parseInt(document.getElementById('boundary-radius').value);
+
+            if (!name) {
+                showNotification('Please enter a boundary name', 'error');
+                return;
+            }
+
+            if (boundaryPoints.length === 0) {
+                showNotification('Please add at least one boundary point', 'error');
+                return;
+            }
+
+            try {
+                showLoading('Saving boundary configuration...');
+
+                // Clear existing boundaries (for simplicity, only one boundary in this prototype)
+                const existingBoundaries = await db.getAllBoundaries();
+                for (const boundary of existingBoundaries) {
+                    await db.delete('boundaries', boundary.id);
+                }
+
+                // Save new boundary
+                await db.addBoundary({
+                    name: name,
+                    points: boundaryPoints,
+                    radius: radius
+                });
+
+                hideLoading();
+                showNotification('Boundary saved successfully!', 'success');
+
+                // Reset form
+                setTimeout(() => {
+                    if (confirm('Boundary saved! Do you want to go to the home page?')) {
+                        window.location.href = 'index.html';
+                    }
+                }, 1000);
+            } catch (error) {
+                hideLoading();
+                console.error('Failed to save boundary:', error);
+                showNotification('Failed to save boundary', 'error');
+            }
+        });
+
+        // Load existing boundary
+        document.getElementById('load-btn').addEventListener('click', async () => {
+            try {
+                showLoading('Loading existing boundary...');
+                const boundary = await db.getActiveBoundary();
+                hideLoading();
+
+                if (!boundary) {
+                    showNotification('No existing boundary found', 'info');
+                    return;
+                }
+
+                document.getElementById('boundary-name').value = boundary.name;
+                document.getElementById('boundary-radius').value = boundary.radius;
+                boundaryPoints = [...boundary.points];
+
+                updatePointsList();
+                updateMap();
+
+                document.getElementById('save-btn').disabled = false;
+                document.getElementById('clear-points-btn').disabled = false;
+
+                showNotification('Boundary loaded successfully', 'success');
+            } catch (error) {
+                hideLoading();
+                console.error('Failed to load boundary:', error);
+                showNotification('Failed to load boundary', 'error');
+            }
+        });
+
+        // Auto-get location on page load
+        window.addEventListener('DOMContentLoaded', async () => {
+            if (navigator.geolocation) {
+                try {
+                    currentLocation = await getCurrentLocation();
+                    document.getElementById('current-location-info').innerHTML = `
+                        <p><strong>Latitude:</strong> ${currentLocation.lat.toFixed(6)}</p>
+                        <p><strong>Longitude:</strong> ${currentLocation.lng.toFixed(6)}</p>
+                        <p><strong>Accuracy:</strong> ±${currentLocation.accuracy.toFixed(0)} meters</p>
+                    `;
+                    document.getElementById('add-point-btn').disabled = false;
+                } catch (error) {
+                    console.log('Could not auto-fetch location');
+                }
+            }
+        });
+    </script>
+</body>
+</html>

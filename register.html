@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Registration - AttendEase</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <a href="index.html" class="logo">AttendEase</a>
+                <nav>
+                    <ul class="nav">
+                        <li><a href="index.html">Home</a></li>
+                        <li><a href="setup.html">Setup</a></li>
+                        <li><a href="register.html">Register</a></li>
+                        <li><a href="admin.html">Admin</a></li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="container">
+            <h1>User Registration</h1>
+            <p class="text-secondary mb-4">Register a new user and train their facial recognition data</p>
+
+            <div class="grid grid-2">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">User Information</h3>
+                    </div>
+                    <div class="card-body">
+                        <form id="registration-form">
+                            <div class="form-group">
+                                <label for="name" class="form-label required">Full Name</label>
+                                <input type="text" id="name" class="form-control" placeholder="John Doe" required>
+                                <span class="error-message">Please enter full name</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="email" class="form-label required">Email</label>
+                                <input type="email" id="email" class="form-control" placeholder="john.doe@company.com" required>
+                                <span class="error-message">Please enter a valid email</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="employee-id" class="form-label required">Employee ID</label>
+                                <input type="text" id="employee-id" class="form-control" placeholder="EMP001" required>
+                                <span class="error-message">Please enter employee ID</span>
+                            </div>
+
+                            <div id="face-data-status" class="mt-3">
+                                <div class="badge badge-warning">Face data not captured</div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">Face Data Capture</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="video-container">
+                            <video id="video" class="video-element" autoplay playsinline></video>
+                            <canvas id="canvas" class="video-canvas"></canvas>
+                            <div id="capture-progress" class="video-overlay" style="display: none;">
+                                <p>Capturing: <span id="capture-count">0</span>/5</p>
+                            </div>
+                        </div>
+
+                        <div class="btn-group mt-3">
+                            <button id="start-camera-btn" class="btn btn-primary btn-block">Start Camera</button>
+                            <button id="capture-face-btn" class="btn btn-success btn-block" disabled>Capture Face Data</button>
+                            <button id="stop-camera-btn" class="btn btn-danger btn-block" disabled>Stop Camera</button>
+                        </div>
+
+                        <div class="mt-3">
+                            <p class="text-secondary" style="font-size: 0.875rem;">
+                                <strong>Instructions:</strong><br>
+                                1. Click "Start Camera" to begin<br>
+                                2. Position your face clearly in the frame<br>
+                                3. Click "Capture Face Data" to train the system<br>
+                                4. Keep your face steady during capture (5 samples)
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mt-4">
+                <div class="card-body text-center">
+                    <button id="submit-btn" class="btn btn-primary" disabled>Register User</button>
+                    <a href="index.html" class="btn btn-outline">Cancel</a>
+                </div>
+            </div>
+
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h3 class="card-title">Registration Tips</h3>
+                </div>
+                <div class="card-body">
+                    <ul>
+                        <li>Ensure good lighting for better face recognition accuracy</li>
+                        <li>Look directly at the camera during face capture</li>
+                        <li>Remove glasses or accessories that might obscure your face</li>
+                        <li>Keep a neutral expression during capture</li>
+                        <li>The system will capture 5 face samples for training</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <script src="js/db.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/faceRecognition.js"></script>
+    <script>
+        let faceDescriptors = null;
+        let cameraStarted = false;
+
+        // Start camera
+        document.getElementById('start-camera-btn').addEventListener('click', async () => {
+            try {
+                showLoading('Loading face recognition models...');
+                await faceRecognition.loadModels();
+                hideLoading();
+
+                showLoading('Starting camera...');
+                await faceRecognition.startVideo('video');
+                hideLoading();
+
+                faceRecognition.setupCanvas('canvas');
+
+                document.getElementById('start-camera-btn').disabled = true;
+                document.getElementById('capture-face-btn').disabled = false;
+                document.getElementById('stop-camera-btn').disabled = false;
+
+                cameraStarted = true;
+                showNotification('Camera started successfully', 'success');
+            } catch (error) {
+                hideLoading();
+                console.error('Failed to start camera:', error);
+                showNotification('Failed to start camera: ' + error.message, 'error');
+            }
+        });
+
+        // Capture face data
+        document.getElementById('capture-face-btn').addEventListener('click', async () => {
+            try {
+                document.getElementById('capture-progress').style.display = 'block';
+
+                faceDescriptors = await faceRecognition.captureFaceDescriptors(5);
+
+                document.getElementById('capture-progress').style.display = 'none';
+
+                if (faceDescriptors && faceDescriptors.length > 0) {
+                    document.getElementById('face-data-status').innerHTML = `
+                        <div class="badge badge-success">Face data captured (${faceDescriptors.length} samples)</div>
+                    `;
+
+                    document.getElementById('submit-btn').disabled = false;
+                    showNotification('Face data captured successfully!', 'success');
+                }
+            } catch (error) {
+                document.getElementById('capture-progress').style.display = 'none';
+                console.error('Failed to capture face:', error);
+                showNotification('Failed to capture face data: ' + error.message, 'error');
+            }
+        });
+
+        // Stop camera
+        document.getElementById('stop-camera-btn').addEventListener('click', () => {
+            faceRecognition.stopVideo();
+
+            document.getElementById('start-camera-btn').disabled = false;
+            document.getElementById('capture-face-btn').disabled = true;
+            document.getElementById('stop-camera-btn').disabled = true;
+
+            cameraStarted = false;
+            showNotification('Camera stopped', 'info');
+        });
+
+        // Submit registration
+        document.getElementById('submit-btn').addEventListener('click', async () => {
+            const name = document.getElementById('name').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const employeeId = document.getElementById('employee-id').value.trim();
+
+            // Validate
+            if (!name || !email || !employeeId) {
+                showNotification('Please fill in all required fields', 'error');
+                return;
+            }
+
+            if (!validateEmail(email)) {
+                showNotification('Please enter a valid email', 'error');
+                return;
+            }
+
+            if (!faceDescriptors || faceDescriptors.length === 0) {
+                showNotification('Please capture face data first', 'error');
+                return;
+            }
+
+            try {
+                showLoading('Registering user...');
+
+                // Check if email or employee ID already exists
+                const existingEmail = await db.getUserByEmail(email);
+                if (existingEmail) {
+                    hideLoading();
+                    showNotification('Email already registered', 'error');
+                    return;
+                }
+
+                const existingEmpId = await db.getUserByEmployeeId(employeeId);
+                if (existingEmpId) {
+                    hideLoading();
+                    showNotification('Employee ID already registered', 'error');
+                    return;
+                }
+
+                // Register user
+                await db.addUser({
+                    name: name,
+                    email: email,
+                    employeeId: employeeId,
+                    faceDescriptors: faceDescriptors
+                });
+
+                hideLoading();
+                showNotification('User registered successfully!', 'success');
+
+                // Stop camera
+                if (cameraStarted) {
+                    faceRecognition.stopVideo();
+                }
+
+                // Redirect to home
+                setTimeout(() => {
+                    if (confirm('User registered successfully! Go to home page?')) {
+                        window.location.href = 'index.html';
+                    } else {
+                        // Reset form
+                        document.getElementById('registration-form').reset();
+                        document.getElementById('face-data-status').innerHTML = `
+                            <div class="badge badge-warning">Face data not captured</div>
+                        `;
+                        faceDescriptors = null;
+                        document.getElementById('submit-btn').disabled = true;
+                    }
+                }, 1000);
+            } catch (error) {
+                hideLoading();
+                console.error('Failed to register user:', error);
+                showNotification('Failed to register user: ' + error.message, 'error');
+            }
+        });
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (cameraStarted) {
+                faceRecognition.cleanup();
+            }
+        });
+    </script>
+</body>
+</html>

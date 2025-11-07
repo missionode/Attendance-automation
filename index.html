@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance Automation System</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <a href="index.html" class="logo">AttendEase</a>
+                <nav>
+                    <ul class="nav">
+                        <li><a href="setup.html">Setup</a></li>
+                        <li><a href="register.html">Register</a></li>
+                        <li><a href="admin.html">Admin</a></li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="container">
+            <div class="text-center mb-4">
+                <h1>Welcome to AttendEase</h1>
+                <p class="text-secondary">Automated Attendance System with Dual Verification</p>
+            </div>
+
+            <div class="grid grid-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <div style="font-size: 3rem; margin-bottom: 1rem;">📍</div>
+                        <h3>Setup Boundaries</h3>
+                        <p class="text-secondary">Define your organization's geographical boundaries for automatic attendance tracking</p>
+                        <a href="setup.html" class="btn btn-primary btn-block mt-3">Go to Setup</a>
+                    </div>
+                </div>
+
+                <div class="card text-center">
+                    <div class="card-body">
+                        <div style="font-size: 3rem; margin-bottom: 1rem;">👤</div>
+                        <h3>Register User</h3>
+                        <p class="text-secondary">Register new users and train their facial recognition data</p>
+                        <a href="register.html" class="btn btn-primary btn-block mt-3">Register Now</a>
+                    </div>
+                </div>
+
+                <div class="card text-center">
+                    <div class="card-body">
+                        <div style="font-size: 3rem; margin-bottom: 1rem;">📊</div>
+                        <h3>Admin Dashboard</h3>
+                        <p class="text-secondary">Manage users, view attendance records, and export reports</p>
+                        <a href="admin.html" class="btn btn-primary btn-block mt-3">Open Dashboard</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h2 class="card-title">User Login</h2>
+                </div>
+                <div class="card-body">
+                    <form id="login-form">
+                        <div class="form-group">
+                            <label for="user-select" class="form-label required">Select User</label>
+                            <select id="user-select" class="form-control" required>
+                                <option value="">-- Select User --</option>
+                            </select>
+                            <span class="error-message">Please select a user</span>
+                        </div>
+
+                        <div class="btn-group">
+                            <button type="submit" class="btn btn-primary">Go to Dashboard</button>
+                            <a href="entrance.html" class="btn btn-success">Face Verification (Entrance)</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h2 class="card-title">How It Works</h2>
+                </div>
+                <div class="card-body">
+                    <div class="grid grid-2">
+                        <div>
+                            <h4>📍 Step 1: Partial Attendance</h4>
+                            <p>When you enter the organization's defined boundaries, the system automatically detects your GPS location and marks partial attendance.</p>
+                        </div>
+                        <div>
+                            <h4>✅ Step 2: Full Attendance</h4>
+                            <p>When you reach the entrance and verify your face at the camera, the system confirms your identity and marks full attendance, unlocking the door.</p>
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <h4>🔒 Dual Verification Benefits</h4>
+                        <ul>
+                            <li>GPS ensures physical presence at the location</li>
+                            <li>Face recognition prevents proxy attendance</li>
+                            <li>Automatic tracking reduces manual effort</li>
+                            <li>Real-time attendance monitoring</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/db.js"></script>
+    <script src="js/utils.js"></script>
+    <script>
+        // Load users into dropdown
+        async function loadUsers() {
+            try {
+                const users = await db.getAllUsers();
+                const select = document.getElementById('user-select');
+
+                users.forEach(user => {
+                    if (user.isActive) {
+                        const option = document.createElement('option');
+                        option.value = user.id;
+                        option.textContent = `${user.name} (${user.employeeId})`;
+                        select.appendChild(option);
+                    }
+                });
+            } catch (error) {
+                console.error('Failed to load users:', error);
+            }
+        }
+
+        // Handle login form
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const userId = document.getElementById('user-select').value;
+
+            if (!userId) {
+                showNotification('Please select a user', 'error');
+                return;
+            }
+
+            // Store current user in session
+            sessionStorage.setItem('currentUserId', userId);
+
+            // Redirect to user dashboard
+            window.location.href = 'user-dashboard.html';
+        });
+
+        // Initialize
+        window.addEventListener('DOMContentLoaded', async () => {
+            await loadUsers();
+        });
+    </script>
+</body>
+</html>
